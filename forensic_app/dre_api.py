@@ -61,7 +61,9 @@ def register_dre(app, HERE, DATA):
     #   (zero-egress, good for on-prem/university boxes); phi4:14b is a ~9GB 3/6 fallback.
     # IMPORTANT: that 4/6 is delivered by the STAGED reasoning mode (DRE_MODE=staged), not by the model alone
     # — the current single-pass path scores 0-1/6 regardless of model. See the staged-pipeline integration.
-    # (A 70B option, L3370B, is under evaluation; it will be ranked here once measured against the 4/6 pair.)
+    # Measured 2026-12-03: a 70B general model (Llama-3.3-70B / L3370B) scored only 3/6 on the same benchmark
+    # — it did NOT beat the 4/6 pair — so raw size is not the lever and it is deliberately NOT ranked above
+    # them. bonsai27b (a reasoning model) was in fact best (4/6, the only one to cite all 3 BLIND anchors).
     PREFERRED = ["qwen2.5:32b", "bonsai27b:latest", "gemma4:26b", "gpt-oss:20b",
                  "phi4:14b", "qwen2.5-coder:32b", "mistral-small:latest",
                  "qwen2.5-coder:7b", "llama3.2:3b"]
