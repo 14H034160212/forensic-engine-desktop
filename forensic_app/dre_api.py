@@ -127,7 +127,12 @@ def register_dre(app, HERE, DATA):
                     j["progress"] = {"stage": stage, "done": done, "total": total,
                                      "pct": pct, "note": note}
 
-                internal, report = dre_reason.run(tax, ep, obs, outdir, progress=progress)
+                # DRE_MODE selects the reasoning path: 'staged' = discover->verify->synthesise pipeline
+                # (keeps quiet learning events alive + provenance-gates authorship); anything else = the
+                # default single-pass coverage walk. Default stays single-pass so existing behaviour is intact.
+                _mode = os.environ.get("DRE_MODE", "single").strip().lower()
+                _reason_fn = dre_reason.staged_run if _mode == "staged" else dre_reason.run
+                internal, report = _reason_fn(tax, ep, obs, outdir, progress=progress)
                 # collect outputs for the result endpoint
                 def _read(name):
                     p = os.path.join(outdir, name)
