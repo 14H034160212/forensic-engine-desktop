@@ -17,8 +17,10 @@ def _chat(system, user, temperature=0.2, num_predict=4096):
     body = {"model": MODEL, "stream": False,
             "options": {"temperature": temperature, "num_ctx": 16384, "num_predict": num_predict},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    if any(f in MODEL.lower() for f in ("gpt-oss", "qwq", "deepseek-r1", "qwen3", "magistral")):
+    if any(f in MODEL.lower() for f in ("gpt-oss", "qwq", "deepseek-r1", "qwen3", "magistral", "bonsai")):
         body["think"] = False   # keep reasoning out of the JSON body for reasoning-native models
+        # (bonsai = Ternary Bonsai 27B, a Qwen3.x-based thinking model: without this its <think> tokens eat
+        #  the num_predict budget and the JSON/markdown body never arrives — staged mode then sees nothing.)
     data = json.dumps(body).encode()
     for attempt in range(3):
         try:
