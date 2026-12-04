@@ -90,7 +90,8 @@ def register_dre(app, HERE, DATA):
         return {k: j[k] for k in ("id", "state", "progress", "model", "error",
                                   "started_at", "finished_at", "episode_name") if k in j}
 
-    def _run_job(job_id, episode_path, taxonomy_path, model, outdir, decision_backend="local", ollama_host=None):
+    def _run_job(job_id, episode_path, taxonomy_path, model, outdir, decision_backend="local", ollama_host=None,
+                 mode="single"):
         import dre_core, dre_reason
         j = _JOBS[job_id]
         with _RUN_LOCK:
@@ -128,10 +129,11 @@ def register_dre(app, HERE, DATA):
                     j["progress"] = {"stage": stage, "done": done, "total": total,
                                      "pct": pct, "note": note}
 
-                # DRE_MODE selects the reasoning path: 'staged' = discover->verify->synthesise pipeline
-                # (keeps quiet learning events alive + provenance-gates authorship); anything else = the
-                # default single-pass coverage walk. Default stays single-pass so existing behaviour is intact.
-                _mode = os.environ.get("DRE_MODE", "single").strip().lower()
+                # Reasoning path: 'staged' = discover->verify->synthesise pipeline (keeps quiet learning
+                # events alive + provenance-gates authorship); anything else = the default single-pass
+                # coverage walk. Chosen per-run from the request (UI toggle); DRE_MODE env is the fallback.
+                # Default stays single-pass so existing behaviour is intact.
+                _mode = (mode or os.environ.get("DRE_MODE", "single")).strip().lower()
                 _reason_fn = dre_reason.staged_run if _mode == "staged" else dre_reason.run
                 internal, report = _reason_fn(tax, ep, obs, outdir, progress=progress)
                 # collect outputs for the result endpoint
@@ -181,6 +183,10 @@ def register_dre(app, HERE, DATA):
         decision_backend = (form.get("decision_backend") or "local").strip().lower()
         if decision_backend not in ("local", "local_typed", "jev"):
             decision_backend = "local"
+        # Reasoning mode: 'staged' (deep staged pipeline) or 'single' (single-pass coverage walk, default).
+        mode = (form.get("mode") or os.environ.get("DRE_MODE", "single")).strip().lower()
+        if mode not in ("single", "staged"):
+            mode = "single"
         # Optional hosted-GPU endpoint (local Ollama by default). http(s) only; data stays on a host the
         # user controls (e.g. a rented box over an SSH tunnel), not sent to a model vendor.
         ollama_host = (form.get("ollama_host") or "").strip().rstrip("/")
@@ -263,9 +269,9 @@ def register_dre(app, HERE, DATA):
             _JOBS[job_id] = job
         threading.Thread(target=_run_job,
                          args=(job_id, episode_path, taxonomy_path, model, outdir, decision_backend,
-                               ollama_host or None),
+                               ollama_host or None, mode),
                          daemon=True).start()
-        return {"job": job_id, "model": model, "decision_backend": decision_backend}
+        return {"job": job_id, "model": model, "decision_backend": decision_backend, "mode": mode}
 
     @app.get("/api/dre/status/{job_id}")
     def dre_status(job_id: str):
