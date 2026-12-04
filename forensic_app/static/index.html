@@ -326,6 +326,7 @@
         <button class="tab" onclick="runDre()" id="drebuild" style="border-color:var(--accent);background:var(--accent);color:#fff">Run reasoning ▸</button>
         <label style="margin-left:8px;font-family:var(--sans);font-size:13px;color:var(--fg);cursor:pointer"><input type="checkbox" id="dresample" checked> Use the bundled sample episode</label>
         <label title="Constrained typed decoding: forces a valid decision for every construct and runs several times faster than free-form reasoning — fully local, no cloud." style="margin-left:8px;font-family:var(--sans);font-size:13px;color:var(--fg);cursor:pointer"><input type="checkbox" id="dretyped"> Fast typed decisions (local “System One”)</label>
+        <label title="Deep staged reasoning: discover → verify → synthesise. Keeps quiet high-value learning moments (self-correction, own-words re-explanation, analogy, challenging the AI, procedure reuse) alive and provenance-gates authorship, instead of a single pass. Surfaces markedly more genuine discrimination; best with a strong local reasoning model (e.g. Bonsai 27B). Slower per report." style="margin-left:8px;font-family:var(--sans);font-size:13px;color:var(--fg);cursor:pointer"><input type="checkbox" id="drestaged"> Deep staged reasoning</label>
       </div>
 
       <div id="dreupload" style="display:none;margin:0 0 8px">
@@ -710,6 +711,7 @@ function runDre(){
   fd.append("model", sel?sel.value:"");
   fd.append("use_sample", useSample?"1":"0");
   fd.append("decision_backend", document.getElementById("dretyped").checked?"local_typed":"local");
+  fd.append("mode", document.getElementById("drestaged").checked?"staged":"single");
   var dhost=(document.getElementById("drehost")||{}).value; if(dhost&&dhost.trim()) fd.append("ollama_host", dhost.trim());
   if(!useSample){
     var f=document.getElementById("drefile").files[0];

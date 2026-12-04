@@ -1,0 +1,6 @@
+{"action": "AI_PROMPT", "global_sequence": 10, "text": "I prefer to learn step by step, so let me slow things down and say it back to you."}
+{"action": "AI_RESPONSE", "global_sequence": 11, "text": "Sure — a vector has both size and direction. (This line must be ignored by the prompt scan.)"}
+{"action": "AI_PROMPT", "global_sequence": 20, "text": "Think of it as a car engine, similar to how all the parts of a system work together."}
+{"action": "AI_PROMPT", "global_sequence": 30, "text": "That's not right - you previously said the opposite, so there is confusion in your explanation."}
+{"action": "AI_PROMPT", "global_sequence": 40, "text": "My stupid mistake, yes it is clearly a vector, not a scalar as I had it before."}
+{"action": "AI_PROMPT", "global_sequence": 50, "text": "I'll set it up as before and reuse the same procedure."}

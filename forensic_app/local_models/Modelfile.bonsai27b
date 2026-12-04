@@ -1,0 +1,9 @@
+# Ollama Modelfile for Ternary Bonsai 27B (Q2_g64) — a ~7.6 GB, 32B-class local reasoning model.
+# Register with:  ollama create bonsai27b -f Modelfile.bonsai27b
+# Requires the Q2_g64 GGUF beside this file (download from the publisher, PrismML, on Hugging Face).
+# Use the Q2_g64 variant specifically; Q2_0/PQ2_0 need a custom llama.cpp fork and will not load here.
+FROM ./Ternary-Bonsai-27B-Q2_g64.gguf
+
+# The engine sets context/temperature per request; these are only sensible defaults.
+PARAMETER num_ctx 16384
+PARAMETER temperature 0.2

@@ -54,10 +54,20 @@ def register_dre(app, HERE, DATA):
         except Exception:
             return []
 
-    # Models we consider well-suited to the DRE's structured-JSON reasoning, best first. The UI
-    # offers whatever is actually installed; mistral-small is the recommended quality default.
-    PREFERRED = ["mistral-small:latest", "gemma4:26b", "gpt-oss:20b", "qwen2.5:32b",
-                 "qwen2.5-coder:32b", "qwen2.5-coder:7b", "llama3.2:3b"]
+    # Models we consider well-suited to the DRE's structured-JSON reasoning, best first. The UI offers
+    # whatever is actually installed and recommends the first installed entry, so ordering = quality ranking.
+    # Order reflects our internal discrimination benchmark (subtle-learning anchors, LLM-judged):
+    #   qwen2.5:32b and bonsai27b both reach 4/6; bonsai27b is 32B-class quality at a ~7.6GB laptop footprint
+    #   (zero-egress, good for on-prem/university boxes); phi4:14b is a ~9GB 3/6 fallback.
+    # IMPORTANT: that 4/6 is delivered by the STAGED reasoning mode (DRE_MODE=staged), not by the model alone
+    # — the current single-pass path scores 0-1/6 regardless of model. See the staged-pipeline integration.
+    # Measured 2026-12-03: BOTH 70B models scored BELOW the 4/6 pair on the same benchmark — a general
+    # Llama-3.3-70B (L3370B) got 3/6 and a reasoning deepseek-r1-distill-70B (DRL70B) got 2/6 — so raw size
+    # is not the lever here and neither is ranked above the pair. bonsai27b (~7.6GB) was in fact best
+    # (4/6, the only one to cite all 3 BLIND anchors). The pipeline + a ~27-32B model that reasons wins.
+    PREFERRED = ["qwen2.5:32b", "bonsai27b:latest", "gemma4:26b", "gpt-oss:20b",
+                 "phi4:14b", "qwen2.5-coder:32b", "mistral-small:latest",
+                 "qwen2.5-coder:7b", "llama3.2:3b"]
 
     @app.get("/api/dre/models")
     def dre_models(host: str = ""):
@@ -80,7 +90,8 @@ def register_dre(app, HERE, DATA):
         return {k: j[k] for k in ("id", "state", "progress", "model", "error",
                                   "started_at", "finished_at", "episode_name") if k in j}
 
-    def _run_job(job_id, episode_path, taxonomy_path, model, outdir, decision_backend="local", ollama_host=None):
+    def _run_job(job_id, episode_path, taxonomy_path, model, outdir, decision_backend="local", ollama_host=None,
+                 mode="single"):
         import dre_core, dre_reason
         j = _JOBS[job_id]
         with _RUN_LOCK:
@@ -118,7 +129,13 @@ def register_dre(app, HERE, DATA):
                     j["progress"] = {"stage": stage, "done": done, "total": total,
                                      "pct": pct, "note": note}
 
-                internal, report = dre_reason.run(tax, ep, obs, outdir, progress=progress)
+                # Reasoning path: 'staged' = discover->verify->synthesise pipeline (keeps quiet learning
+                # events alive + provenance-gates authorship); anything else = the default single-pass
+                # coverage walk. Chosen per-run from the request (UI toggle); DRE_MODE env is the fallback.
+                # Default stays single-pass so existing behaviour is intact.
+                _mode = (mode or os.environ.get("DRE_MODE", "single")).strip().lower()
+                _reason_fn = dre_reason.staged_run if _mode == "staged" else dre_reason.run
+                internal, report = _reason_fn(tax, ep, obs, outdir, progress=progress)
                 # collect outputs for the result endpoint
                 def _read(name):
                     p = os.path.join(outdir, name)
@@ -166,6 +183,10 @@ def register_dre(app, HERE, DATA):
         decision_backend = (form.get("decision_backend") or "local").strip().lower()
         if decision_backend not in ("local", "local_typed", "jev"):
             decision_backend = "local"
+        # Reasoning mode: 'staged' (deep staged pipeline) or 'single' (single-pass coverage walk, default).
+        mode = (form.get("mode") or os.environ.get("DRE_MODE", "single")).strip().lower()
+        if mode not in ("single", "staged"):
+            mode = "single"
         # Optional hosted-GPU endpoint (local Ollama by default). http(s) only; data stays on a host the
         # user controls (e.g. a rented box over an SSH tunnel), not sent to a model vendor.
         ollama_host = (form.get("ollama_host") or "").strip().rstrip("/")
@@ -248,9 +269,9 @@ def register_dre(app, HERE, DATA):
             _JOBS[job_id] = job
         threading.Thread(target=_run_job,
                          args=(job_id, episode_path, taxonomy_path, model, outdir, decision_backend,
-                               ollama_host or None),
+                               ollama_host or None, mode),
                          daemon=True).start()
-        return {"job": job_id, "model": model, "decision_backend": decision_backend}
+        return {"job": job_id, "model": model, "decision_backend": decision_backend, "mode": mode}
 
     @app.get("/api/dre/status/{job_id}")
     def dre_status(job_id: str):
