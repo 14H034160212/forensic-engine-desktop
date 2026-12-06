@@ -33,6 +33,13 @@
       "icons/icon.ico"
     ],
     "externalBin": ["binaries/engine-server"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "allowDowngrades": true,
+        "installerHooks": "./nsis-hooks.nsh"
+      }
+    },
     "macOS": {
       "signingIdentity": "-",
       "entitlements": "Entitlements.plist"
