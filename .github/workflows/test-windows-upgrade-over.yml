@@ -1,0 +1,35 @@
+name: Test Windows upgrade-over (end-user path)
+
+# Reproduces the exact path the end user hits: install OLD, launch it (main app + sidecar running), then
+# run the NEW installer OVER it. Tells us whether the upgrade is blocked. Report-only (never fails the job);
+# read the OUTCOME / UPGRADE_OVER_RESULT lines in the log. Manual trigger.
+#   gh workflow run test-windows-upgrade-over.yml -f old=v0.7.0 -f new=v0.7.1
+
+on:
+  workflow_dispatch:
+    inputs:
+      old:
+        description: "OLD release tag to install first (the version the user is upgrading FROM)"
+        default: "v0.7.0"
+      new:
+        description: "NEW release tag to install over it"
+        default: "v0.7.1"
+
+jobs:
+  upgrade-over:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download ${{ inputs.old }} -p "*windows-x64-setup.exe" -D old
+          gh release download ${{ inputs.new }} -p "*windows-x64-setup.exe" -D new
+      - name: "Upgrade OVER running app: ${{ inputs.old }} -> ${{ inputs.new }}"
+        shell: pwsh
+        run: >
+          ./.github/scripts/windows-upgrade-over-test.ps1
+          -OldInstaller (Get-ChildItem old\*windows-x64-setup.exe).FullName
+          -NewInstaller (Get-ChildItem new\*windows-x64-setup.exe).FullName
