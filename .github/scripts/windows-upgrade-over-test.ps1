@@ -51,10 +51,22 @@ $mainRun = [bool](Get-Process -Name "Forensic Engine" -ErrorAction SilentlyConti
 $scRun   = [bool](Get-Process -Name "engine-server"   -ErrorAction SilentlyContinue)
 Write-Host "Running before upgrade -> main app: $mainRun ; sidecar: $scRun"
 
+# Headless CI often can't keep the GUI main app alive, but Kerry had it OPEN. To test THAT case
+# deterministically, hold an exclusive handle on the main .exe so its file cannot be deleted - the same
+# "file is locked" condition a running app creates, which is what makes the old uninstaller fail.
+$lock = $null
+if (-not $mainRun -and (Test-Path $main)) {
+  try {
+    $lock = [System.IO.File]::Open($main, 'Open', 'Read', 'None')
+    Write-Host "Held an exclusive lock on the main exe to simulate the app being open."
+  } catch { Write-Host "Could not lock main exe: $_" }
+}
+
 Write-Host "== Run NEW installer OVER the old one (silent) — this is the upgrade path the user hits =="
 $proc = Start-Process -FilePath $NewInstaller -ArgumentList "/S" -PassThru -Wait
 $exit = $proc.ExitCode
 Start-Sleep -Seconds 8
+if ($lock) { $lock.Close(); $lock.Dispose(); Write-Host "Released the main-exe lock." }
 
 $after = Get-AppReg
 $newVer = if ($after) { $after.DisplayVersion } else { "(none - app not registered)" }
