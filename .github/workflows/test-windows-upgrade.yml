@@ -30,6 +30,7 @@ jobs:
           Get-ChildItem -Recurse fixed, control | Select-Object FullName, Length
 
       - name: "Control (${{ inputs.control }}, no hook) — informational"
+        continue-on-error: true
         shell: pwsh
         run: >
           ./.github/scripts/windows-uninstall-sidecar-test.ps1

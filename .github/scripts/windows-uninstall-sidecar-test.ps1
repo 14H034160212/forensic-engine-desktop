@@ -23,8 +23,9 @@ function Get-InstallDir {
     Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {
       $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
       if ($p.DisplayName -like "Forensic Engine*") {
-        if ($p.InstallLocation) { return $p.InstallLocation.TrimEnd('\') }
-        if ($p.UninstallString) { return (Split-Path ($p.UninstallString.Trim('"')) -Parent) }
+        # registry values can carry surrounding quotes and/or spaces — strip them before using as a path
+        if ($p.InstallLocation) { return ($p.InstallLocation.Trim(' "')).TrimEnd('\') }
+        if ($p.UninstallString) { return (Split-Path ($p.UninstallString.Trim(' "')) -Parent) }
       }
     }
   }
