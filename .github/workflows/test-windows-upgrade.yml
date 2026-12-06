@@ -1,0 +1,44 @@
+name: Test Windows upgrade (sidecar lock fix)
+
+# Real-Windows verification that the NSIS PREUNINSTALL hook stops the engine-server sidecar so an
+# uninstall/upgrade no longer fails with "can't uninstall the old program". Manual trigger (not part of
+# the release gate while it beds in). Run: gh workflow run test-windows-upgrade.yml -f fixed=v0.7.1
+
+on:
+  workflow_dispatch:
+    inputs:
+      fixed:
+        description: "Release tag that contains the fix (expected to pass)"
+        default: "v0.7.1"
+      control:
+        description: "Older release tag without the fix (control; informational only)"
+        default: "v0.7.0"
+
+jobs:
+  upgrade-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download ${{ inputs.fixed }} -p "*windows-x64-setup.exe" -D fixed
+          gh release download ${{ inputs.control }} -p "*windows-x64-setup.exe" -D control
+          Get-ChildItem -Recurse fixed, control | Select-Object FullName, Length
+
+      - name: "Control (${{ inputs.control }}, no hook) — informational"
+        shell: pwsh
+        run: >
+          ./.github/scripts/windows-uninstall-sidecar-test.ps1
+          -Installer (Get-ChildItem control\*windows-x64-setup.exe).FullName
+          -ExpectClean $false
+
+      - name: "Fix (${{ inputs.fixed }}) — must uninstall cleanly with sidecar running"
+        shell: pwsh
+        run: >
+          ./.github/scripts/windows-uninstall-sidecar-test.ps1
+          -Installer (Get-ChildItem fixed\*windows-x64-setup.exe).FullName
+          -ExpectClean $true
