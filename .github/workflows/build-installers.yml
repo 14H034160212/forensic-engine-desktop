@@ -70,6 +70,33 @@ jobs:
           assert n == 0, 'setup-python-style CPython slipped in: macOS launch will be ~10 s slower'
           EOF
 
+      # Pre-release gates (Linux, end-to-end) — catch the class of bugs that reached a user in v0.7.1:
+      #   A) the packaged app reported a stale version, B) the download page showed untranslated Chinese.
+      # Reuses the just-built sidecar. A failure here fails the job, so the release job never publishes.
+      - name: Pre-release gates — version matches tag, no visible Chinese
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME#v}"
+          # B) No un-hidden Chinese in user-facing pages
+          if grep -lP '[\x{4e00}-\x{9fff}]' forensic_app/static/*.html; then
+            echo "::error::Chinese text found in a user-facing static page (static/*.html must be English-only)"; exit 1
+          fi
+          grep -q '\.zh{display:none}' forensic_app/server.py || { echo "::error::download-page Chinese (.zh spans) is not hidden in server.py"; exit 1; }
+          # A) The PACKAGED app must report the tag version (launch it, ask /api/version) — end-to-end
+          PORT=8822 ./desktop_dist/ForensicEngine &
+          APP_PID=$!
+          V=""
+          for i in $(seq 1 30); do
+            V=$(curl -s --max-time 2 http://127.0.0.1:8822/api/version | python3 -c "import sys,json;print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+            [ -n "$V" ] && break
+            sleep 1
+          done
+          kill "$APP_PID" 2>/dev/null || true
+          echo "packaged app reports version '$V' (tag '$TAG')"
+          [ "$V" = "$TAG" ] || { echo "::error::packaged app version '$V' != tag '$TAG' — VERSION was not baked correctly"; exit 1; }
+          echo "pre-release gates passed"
+
       - name: Build PyInstaller binary (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
