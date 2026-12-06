@@ -18,10 +18,12 @@ param(
 $ErrorActionPreference = "Stop"
 
 function Get-InstallDir {
+  # NOTE: use a foreach STATEMENT (not ForEach-Object) so `return` actually exits the function and we get a
+  # single path, not a pipeline of every match plus the trailing $null.
   foreach ($root in @("HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
                       "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")) {
-    Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {
-      $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+    foreach ($k in (Get-ChildItem $root -ErrorAction SilentlyContinue)) {
+      $p = Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue
       if ($p.DisplayName -like "Forensic Engine*") {
         # registry values can carry surrounding quotes and/or spaces — strip them before using as a path
         if ($p.InstallLocation) { return ($p.InstallLocation.Trim(' "')).TrimEnd('\') }
