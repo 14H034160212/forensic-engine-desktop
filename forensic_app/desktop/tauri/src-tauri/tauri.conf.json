@@ -35,8 +35,6 @@
     "externalBin": ["binaries/engine-server"],
     "windows": {
       "nsis": {
-        "installMode": "currentUser",
-        "allowDowngrades": true,
         "installerHooks": "./nsis-hooks.nsh"
       }
     },
