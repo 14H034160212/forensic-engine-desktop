@@ -286,7 +286,7 @@ border-radius:8px;font-weight:600;margin:8px 0 22px}
 ol{padding-left:22px} li{margin:0 0 10px}
 pre{background:#10333A;color:#E7EEF0;padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:13px;white-space:pre-wrap}
 code{background:#dde7ea;padding:1px 6px;border-radius:3px;font-size:13px}
-.zh{color:#5A6B78;font-size:14px}
+.zh{display:none}
 h2{font-family:Georgia,serif;font-weight:600;font-size:20px;margin:30px 0 6px}
 .os{background:#fff;border-radius:10px;padding:4px 18px 10px;margin:0 0 12px}
 .os a.btn{margin:12px 0 6px}
@@ -323,11 +323,10 @@ _DEV_BUNDLE_HTML = """<h2>For developers: run from source</h2>
 <ol>
 <li><b>Unzip</b> it. / <span class=zh>解压。</span></li>
 <li><b>Open the <code>local_deploy</code> folder in Claude Code</b> (<code>cd local_deploy &amp;&amp; claude</code>),
-then paste the prompt below. It reads <code>CLAUDE.md</code> and installs + launches everything for you.<br>
-<span class=zh>用 Claude Code 打开 <code>local_deploy</code> 文件夹,粘贴下面这句话,它会读 <code>CLAUDE.md</code> 自动安装并启动。</span></li>
+then paste the prompt below. It reads <code>CLAUDE.md</code> and installs + launches everything for you.</li>
 </ol>
-<pre>Read CLAUDE.md and follow it to install and launch this Forensic Engine locally on my machine. Detect my OS, install Ollama and the Python deps if needed, start it, and open the browser. 请读 CLAUDE.md 并照做:在我本机安装并启动这个取证引擎。</pre>
-<p class=sub>Prefer no AI? Follow <code>forensic_app/LAPTOP.md</code> (English) or <code>forensic_app/LAPTOP.zh.md</code> (中文) by hand — it's 4 steps.</p>"""
+<pre>Read CLAUDE.md and follow it to install and launch this Forensic Engine locally on my machine. Detect my OS, install Ollama and the Python deps if needed, start it, and open the browser.</pre>
+<p class=sub>Prefer no AI? Follow <code>forensic_app/LAPTOP.md</code> by hand — it's 4 steps.</p>"""
 
 def _dev_section():
     """The source-bundle download only works where local_deploy.zip has been built (the demo server);
