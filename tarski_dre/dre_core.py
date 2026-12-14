@@ -320,10 +320,90 @@ def derive_observations(ep):
         pointers=["DOC_EDIT", "COPY", "PASTE", "TRANSFER_EVIDENCE"])
     return obs
 
+# --------------------------------------------- Markdown transcript import (.md)
+# A compact transcript export (the "Extractor" output): just the learner's prompts and the AI's replies,
+# with the raw telemetry (timings, cut/paste/transfer provenance) stripped out. Each turn is delimited by
+# HTML-comment markers, so the parse is deterministic:
+#     <!-- BEGIN STUDENT INPUT M001 --> ... <!-- END STUDENT INPUT M001 -->
+#     ### <n> AI Output — <Provider> ...
+#     <!-- BEGIN AI OUTPUT FOR M001 --> ... <!-- END AI OUTPUT FOR M001 -->
+# This yields the learner prompts + AI replies the reasoning layer needs. IMPORTANT: because the Extractor
+# removes copy/paste/transfer events, this input CANNOT support deterministic copy-vs-authorship provenance
+# (OBS.TRANSCRIPTION_VS_AUTHORSHIP is 0%, the staged VERIFY gate has no transfer links to downgrade). The
+# reasoning-quality discrimination (self-correction, own-words, analogy, challenging the AI, procedure reuse)
+# lives in the prompts and still works; sequence-based attribution (learner said it before/after the AI) is
+# also available because the AI replies are retained. Staged mode is the right default for this input.
+_MD_STUDENT = re.compile(r"<!--\s*BEGIN STUDENT INPUT (M\d+)\s*-->(.*?)<!--\s*END STUDENT INPUT \1\s*-->", re.S)
+_MD_AI = re.compile(r"<!--\s*BEGIN AI OUTPUT FOR (M\d+)\s*-->(.*?)<!--\s*END AI OUTPUT FOR \1\s*-->", re.S)
+_MD_AIHDR = re.compile(r"AI Output\s*[—–-]\s*([^\n]+)")
+
+
+def is_md_transcript(path):
+    return isinstance(path, str) and path.lower().endswith(".md")
+
+
+def parse_md_transcript(md_text, episode_name="AI Learning Transcript", author_label="Learner"):
+    """Parse a stripped transcript .md into the same `ep` shape ingest() produces (prompts + AI replies only;
+    no document/provenance events). Turns are numbered in document order; each turn keeps its source marker id
+    (e.g. M001) in `mid`/`event_id` so a citation can be traced back to the transcript."""
+    def _provider_before(pos):
+        last = None
+        for h in _MD_AIHDR.finditer(md_text, 0, pos):
+            last = h.group(1)
+        if not last:
+            return ""
+        return re.split(r"\s+[—–-]\s+|\s*\(", last)[0].strip()
+
+    ai = {m.group(1): (m.group(2).strip(), _provider_before(m.start())) for m in _MD_AI.finditer(md_text)}
+    turns, seq = [], 0
+    for m in _MD_STUDENT.finditer(md_text):
+        sid, stext = m.group(1), m.group(2).strip()
+        reply, prov = ai.get(sid, ("", ""))
+        seq += 1
+        turns.append({"role": "prompt", "seq": seq, "provider": prov, "chars": len(stext),
+                      "full_text_present": True, "text": stext, "event_id": sid, "mid": sid,
+                      "observed_at": ""})
+        if reply:
+            seq += 1
+            turns.append({"role": "response", "seq": seq, "provider": prov, "chars": len(reply),
+                          "full_text_present": True, "completion_state": "complete", "text": reply,
+                          "event_id": sid + "-ai", "mid": sid, "observed_at": ""})
+    n_prompts = sum(1 for t in turns if t["role"] == "prompt")
+    n_resp = sum(1 for t in turns if t["role"] == "response")
+    providers = sorted({t["provider"] for t in turns if t["provider"]})
+    return {
+        "episode_id": "md-transcript", "episode_name": episode_name, "author_label": author_label,
+        "recorder_version": "md-transcript-import", "started_at": "", "ended_at": "",
+        "n_events": len(turns), "kinds": {"AI_PROMPT": n_prompts, "AI_RESPONSE": n_resp}, "grades": {},
+        "baselines": [], "baseline_text": "", "final_text": "", "final_chars": 0,
+        "ai_turns": turns, "providers": providers,
+        "doc_inserts": [], "doc_edits": 0, "doc_whitespace": 0,
+        "copies": 0, "pastes": 0, "transfers": 0,
+        "exposure": {"segments": 0, "approx_read_seconds_capped": 0, "providers": {},
+                     "note": "n/a — transcript import (.md)"},
+        "capture_gaps": {"responses_started_not_fully_captured": 0, "response_started_events": 0,
+                         "response_events": n_resp, "capture_limitation_events": 0, "connector_gap_events": 0,
+                         "note": "Transcript-only import (.md): cut/paste/transfer provenance was removed by the "
+                                 "Extractor, so copy-vs-authorship cannot be verified deterministically. Reasoning "
+                                 "is over the learner's prompts and the AI's replies only."},
+        "import_format": "md_transcript",
+    }
+
+
 # ----------------------------------------------------------------- convenience
 def load_all(events_path, taxonomy_md, artifact_docx=None):
-    """events_path may be a Recorder Episode FOLDER, a .jsonl provenance log, or a manifest .json."""
+    """events_path may be a Recorder Episode FOLDER, a .jsonl provenance log, a manifest .json, or a stripped
+    transcript .md (the Extractor output: prompts + AI replies only)."""
     tax = load_taxonomy(taxonomy_md)
+    if is_md_transcript(events_path):
+        md_text = open(events_path, encoding="utf-8").read()
+        m = re.search(r"^#\s+(.+)$", md_text, re.M)
+        title = (m.group(1).strip() if m else "") or os.path.splitext(os.path.basename(events_path))[0]
+        ep = parse_md_transcript(md_text, episode_name=title)
+        ep["artifact_text"] = ""
+        ep["integrity"] = {"chain_ok": None, "events_verified": 0,
+                           "detail": "transcript import (.md) — no provenance hash chain"}
+        return tax, ep, derive_observations(ep)
     events = load_events(events_path)
     ep = ingest(events)
     # Independently re-verify the provenance hash chain (only meaningful when the log carries hashes).
