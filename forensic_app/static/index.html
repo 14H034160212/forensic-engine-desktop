@@ -333,14 +333,14 @@
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <div class="drop" style="flex:1;min-width:240px;padding:14px;margin:0" onclick="document.getElementById('drefile').click()">
             <div class="big" style="font-size:14px">Episode from the Recorder</div>
-            <div class="sm" id="drefile-name">the Recorder's Episode folder as a <b>.zip</b> (or a .jsonl / .json) — click to choose</div>
+            <div class="sm" id="drefile-name">the Recorder's Episode folder as a <b>.zip</b> (or a .jsonl / .json), or a transcript <b>.md</b> — click to choose</div>
           </div>
           <div class="drop" style="flex:1;min-width:240px;padding:14px;margin:0" onclick="document.getElementById('dretax').click()">
             <div class="big" style="font-size:14px">Taxonomy (optional)</div>
             <div class="sm" id="dretax-name">defaults to Canonical Taxonomy v3.1 — click to override (.md)</div>
           </div>
         </div>
-        <input type="file" id="drefile" style="display:none" accept=".zip,.json,.jsonl,.txt">
+        <input type="file" id="drefile" style="display:none" accept=".zip,.json,.jsonl,.txt,.md">
         <input type="file" id="dretax" style="display:none" accept=".md,.txt">
       </div>
 
@@ -678,7 +678,11 @@ function loadDreView(){
   var sc=document.getElementById("dresample"), up=document.getElementById("dreupload");
   if(sc && up){ sc.onchange=function(){ up.style.display=sc.checked?"none":"block"; }; up.style.display=sc.checked?"none":"block"; }
   var df=document.getElementById("drefile"), dt=document.getElementById("dretax");
-  if(df) df.onchange=function(){ var f=df.files[0]; document.getElementById("drefile-name").textContent=f?("✓ "+f.name):".json / .jsonl telemetry — click to choose"; };
+  if(df) df.onchange=function(){ var f=df.files[0];
+    document.getElementById("drefile-name").textContent=f?("✓ "+f.name):".json / .jsonl telemetry, or a transcript .md — click to choose";
+    // A transcript .md (prompts + AI replies only) is near-useless single-pass, so default it to staged.
+    if(f && /\.md$/i.test(f.name)){ var s=document.getElementById("drestaged"); if(s) s.checked=true; }
+  };
   if(dt) dt.onchange=function(){ var f=dt.files[0]; document.getElementById("dretax-name").textContent=f?("✓ "+f.name):"defaults to Canonical Taxonomy v3.1 — click to override (.md)"; };
   if(DRE_READY) return;
   var sel=document.getElementById("modeldre");

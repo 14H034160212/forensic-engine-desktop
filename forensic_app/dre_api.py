@@ -250,8 +250,16 @@ def register_dre(app, HERE, DATA):
                                 episode_path = root
                                 break
                 else:
+                    # Preserve a .md extension so the engine recognises a stripped transcript (Extractor
+                    # output: prompts + AI replies only) and ingests it via the transcript parser.
+                    if fname.endswith(".md"):
+                        episode_path = os.path.join(outdir, "episode.md")
                     with open(episode_path, "wb") as f:
                         f.write(data)
+            # A transcript .md has no copy/paste provenance, so single-pass is near-useless on it; default
+            # such input to the staged pipeline (where the reasoning-quality discrimination comes from).
+            if str(episode_path).lower().endswith(".md") and mode == "single":
+                mode = "staged"
             if tax_file is not None and not use_sample:
                 with open(taxonomy_path, "wb") as f:
                     f.write(await tax_file.read())
